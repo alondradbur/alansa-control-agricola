@@ -91,12 +91,16 @@ export async function onRequestGet({
         pl.contract_number,
         pl.product_id,
         pl.projection_exchange_rate,
-        pr.name AS product_name
+        pr.name AS product_name,
+        ec.name AS category_name
 
       FROM expenses e
 
       JOIN plantings pl
         ON pl.id = e.planting_id
+
+      LEFT JOIN expense_categories ec
+        ON ec.id = e.category_id
 
       JOIN products pr
         ON pr.id = pl.product_id
