@@ -1603,6 +1603,8 @@ function dashboardBlocks() {
       real
     )}
 
+    ${expenseCategoriesBlock()}
+
     ${shipmentsBlock()}
 
     ${dueBlock()}
@@ -1757,7 +1759,119 @@ function realKpi(
 
 
 /* =========================================================
-   7. BLOQUE 2 - REMISIONES
+   6B. BLOQUE 2 - GASTOS POR CATEGORÍA
+   ========================================================= */
+
+function expenseCategoriesBlock() {
+  const groups =
+    new Map();
+
+  filteredExpenses().forEach(row => {
+    const name =
+      String(
+        row.category_name || ''
+      ).trim() ||
+      'Sin categoría';
+
+    const group =
+      groups.get(name) || {
+        name,
+        mxn: 0,
+        count: 0
+      };
+
+    group.mxn +=
+      expenseAmounts(
+        row
+      ).mxn;
+
+    group.count += 1;
+
+    groups.set(
+      name,
+      group
+    );
+  });
+
+  const rows =
+    Array.from(
+      groups.values()
+    ).sort(
+      (a, b) =>
+        b.mxn - a.mxn
+    );
+
+  const total =
+    rows.reduce(
+      (sum, row) =>
+        sum + row.mxn,
+      0
+    );
+
+  const totalCount =
+    rows.reduce(
+      (sum, row) =>
+        sum + row.count,
+      0
+    );
+
+  return `
+    <section class="card dashboard-v2-section dashboard-v2-expense-categories">
+
+      ${sectionHead(
+        '2',
+        'Gastos por categoría',
+        'Suma de gastos en MXN (equivalente si el gasto fue en USD) según los filtros seleccionados',
+        'red',
+        rows.length
+          ? `${money(total, 'MXN')} · ${number(totalCount, 0)} gasto(s)`
+          : ''
+      )}
+
+      ${
+        rows.length
+          ? `
+              <div class="dashboard-v2-category-grid">
+                ${rows.map(row => {
+                  const percent =
+                    total > 0
+                      ? (row.mxn / total) * 100
+                      : 0;
+
+                  return `
+                    <article class="dashboard-v2-category-card">
+                      <span>
+                        ${escapeHtml(row.name)}
+                      </span>
+
+                      <strong>
+                        ${money(row.mxn, 'MXN')}
+                      </strong>
+
+                      <div class="dashboard-v2-category-bar">
+                        <i style="width:${percent.toFixed(1)}%"></i>
+                      </div>
+
+                      <small>
+                        ${number(percent, 1)}% del total · ${number(row.count, 0)} gasto(s)
+                      </small>
+                    </article>
+                  `;
+                }).join('')}
+              </div>
+            `
+          : emptyState(
+              'No hay gastos con los filtros seleccionados.'
+            )
+      }
+
+    </section>
+  `;
+}
+
+
+/* =========================================================
+   7. BLOQUE 3 - REMISIONES
    ========================================================= */
 
 function shipmentsBlock() {
@@ -1765,7 +1879,7 @@ function shipmentsBlock() {
     <section class="card dashboard-v2-section">
 
       ${sectionHead(
-        '2',
+        '3',
         'Remisiones',
         'Detalle de remisiones según los filtros seleccionados',
         'dark'
@@ -1976,7 +2090,7 @@ function dueBlock() {
     <section class="card dashboard-v2-section dashboard-v2-due">
 
       ${sectionHead(
-        '3',
+        '4',
         'Próximas remisiones a vencer',
         'Basado en la fecha de vencimiento y los días de crédito del cliente',
         'red'
