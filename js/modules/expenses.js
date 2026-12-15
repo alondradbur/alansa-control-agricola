@@ -121,6 +121,15 @@ export async function expenses() {
       'Gastos',
       'Costos por siembra y categoría',
       `
+        <div class="shipment-header-actions">
+        <button
+          class="btn"
+          id="exportExpensesExcel"
+          type="button"
+        >
+          Descargar Excel
+        </button>
+
         <button
           class="btn primary"
           id="newExpenseBtn"
@@ -128,6 +137,7 @@ export async function expenses() {
         >
           ＋ Nuevo gasto
         </button>
+        </div>
       `
     )}
 
@@ -658,7 +668,138 @@ export function bindExpenses(
       }
     );
 
+  document
+    .querySelector(
+      '#exportExpensesExcel'
+    )
+    ?.addEventListener(
+      'click',
+      exportExpensesExcel
+    );
+
   bindTableEvents();
+}
+
+
+/* =========================================================
+   EXCEL
+   Exporta exactamente las filas visibles (filtros aplicados).
+   ========================================================= */
+
+function exportExpensesExcel() {
+  const list = visibleRows();
+
+  if (!list.length) {
+    toast(
+      'No hay gastos para exportar.'
+    );
+
+    return;
+  }
+
+  const headers = [
+    'Fecha',
+    'Siembra',
+    'Categoría',
+    'Proveedor',
+    'Concepto',
+    'Importe',
+    'Moneda',
+    'Tipo de cambio',
+    'Equivalente MXN',
+    'Método de pago'
+  ];
+
+  const dataRows = list.map(row => [
+    row.expense_date,
+    row.contract_number,
+    row.category_name,
+    row.supplier_name,
+    row.concept,
+    numeric(row.amount),
+    row.currency || 'MXN',
+    row.exchange_rate
+      ? numeric(row.exchange_rate)
+      : '',
+    row.mxn_equivalent !== null &&
+    row.mxn_equivalent !== undefined
+      ? numeric(row.mxn_equivalent)
+      : '',
+    row.payment_method_name
+  ]);
+
+  const blob = new Blob(
+    [excelWorksheet(headers, dataRows)],
+    {
+      type:
+        'application/vnd.ms-excel;charset=utf-8;'
+    }
+  );
+
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+
+  link.href = url;
+  link.download =
+    `Gastos_ALANSA_${today()}.xls`;
+
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+
+  URL.revokeObjectURL(url);
+}
+
+
+function excelWorksheet(
+  headers,
+  dataRows
+) {
+  const escapeCell = value =>
+    String(value ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+
+  return `
+    <html
+      xmlns:o="urn:schemas-microsoft-com:office:office"
+      xmlns:x="urn:schemas-microsoft-com:office:excel"
+      xmlns="http://www.w3.org/TR/REC-html40"
+    >
+      <head>
+        <meta charset="utf-8">
+      </head>
+
+      <body>
+        <table>
+          <thead>
+            <tr>
+              ${headers
+                .map(value =>
+                  `<th>${escapeCell(value)}</th>`
+                )
+                .join('')}
+            </tr>
+          </thead>
+
+          <tbody>
+            ${dataRows
+              .map(row => `
+                <tr>
+                  ${row
+                    .map(value =>
+                      `<td>${escapeCell(value)}</td>`
+                    )
+                    .join('')}
+                </tr>
+              `)
+              .join('')}
+          </tbody>
+        </table>
+      </body>
+    </html>
+  `;
 }
 
 
